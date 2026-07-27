@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Original 3D - Cotizador Universal & Contabilidad</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .pdf-page {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            color: #1e293b;
+        }
+        /* Ayuda adicional para impresión */
+        @media print {
+            .break-inside-avoid {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 flex flex-col">
+
+    <header class="bg-brand-900 text-white py-4 px-6 shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-500 text-white p-2 rounded-lg font-bold text-xl tracking-wider">O3D</div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">Original 3D</h1>
+                    <p class="text-xs text-brand-100">Calculadora Multi-Pieza, Desperdicio Técnico e Ingeniería de Costos</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <button id="btnLimpiarTodo" onclick="limpiarTodoElProyecto()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded transition">
+                    🗑️ Limpiar Todo
+                </button>
+                <div class="text-xs text-brand-100 text-right">
+                    <span id="badgeEstado" class="bg-emerald-600 px-3 py-1 rounded-full font-semibold">Fase 6: Cotizador Universal Activo</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- COLUMNA IZQUIERDA: CONFIGURACIONES Y REGISTRO DE DATOS -->
+        <section class="lg:col-span-5 space-y-6">
+            
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
+                <h2 class="text-xs font-bold text-brand-900 uppercase tracking-wider flex items-center gap-2">
+                    ⚙️ Configuración del Taller (Parámetros Físicos)
+                </h2>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Costo kWh (COP)</label>
+                        <input type="number" id="costoKwh" value="800" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field" oninput="calcularProyecto()">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Hora Post-Procesado (COP)</label>
+                        <input type="number" id="costoHoraTrabajo" value="30000" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field" oninput="calcularProyecto()">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Hora Diseño CAD (COP)</label>
+                        <input type="number" id="costoHoraDiseno" value="60000" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field" oninput="calcularProyecto()">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Margen de Fallo Impresora</label>
+                        <div class="relative">
+                            <input type="number" id="porcentajeFallo" value="10" class="w-full bg-slate-50 border border-slate-300 rounded-lg pl-2.5 pr-6 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field" oninput="calcularProyecto()">
+                            <span class="absolute right-2 top-1.5 text-[10px] text-slate-400">%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Desperdicio Filamento</label>
+                        <div class="relative">
+                            <input type="number" id="porcentajeDesperdicio" value="8" class="w-full bg-slate-50 border border-slate-300 rounded-lg pl-2.5 pr-6 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field" oninput="calcularProyecto()">
+                            <span class="absolute right-2 top-1.5 text-[10px] text-slate-400">%</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Multiplicador Ganancia</label>
+                        <input type="number" step="0.1" id="factorGanancia" value="2.5" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field" oninput="calcularProyecto()">
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                <h2 class="text-xs font-bold text-brand-900 uppercase tracking-wider mb-3 flex items-center gap-2">
+                    📂 Información de la Cotización
+                </h2>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Nombre Proyecto</label>
+                        <input type="text" id="proyectoNombre" value="Prototipo Industrial V1" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field" oninput="actualizarCabeceraYGuardar()">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Cotización No.</label>
+                        <input type="text" id="cotizacionNumero" value="O3D-2026-002" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field" oninput="actualizarCabeceraYGuardar()">
+                    </div>
+                </div>
+            </div>
+
+            <div id="panelFormulario" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                    <h2 id="tituloFormulario" class="text-xs font-bold text-brand-900 uppercase tracking-wider">
+                        ➕ Añadir Ítem al Proyecto
+                    </h2>
+                    <select id="tipoItem" class="text-xs border border-slate-300 rounded px-2 py-0.5 bg-brand-50 font-bold text-brand-900 config-field" onchange="toggleTipoItem()">
+                        <option value="impresion">🖨️ Impresión 3D</option>
+                        <option value="diseno">📐 Diseño CAD</option>
+                        <option value="generico">📦 Otro Servicio / Material</option>
+                    </select>
+                </div>
+
+                <input type="hidden" id="editandoItemId" value="">
+
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">Imagen del Producto / Referencia</label>
+                    <input type="file" id="itemImagen" accept="image/*" class="w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 config-field" onchange="procesarImagenCargada(this)">
+                    <div class="mt-2 hidden flex items-center gap-2" id="itemImagenContainer">
+                        <img id="itemImagenPreview" src="" class="h-14 w-14 object-contain rounded border border-slate-200 bg-white" alt="Previsualización">
+                        <button type="button" onclick="eliminarImagenFormulario()" class="text-[10px] text-red-600 hover:underline">Quitar imagen</button>
+                    </div>
+                </div>
+
+                <div id="camposImpresion" class="space-y-3">
+                    <div class="grid grid-cols-1 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Nombre de la Pieza (Título)</label>
+                            <input type="text" id="itemNombre" value="Soporte de Motor" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Descripción de la Pieza (Cliente)</label>
+                            <input type="text" id="itemDescripcion" value="Fabricado en ABS Industrial negro de alta resistencia." class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Impresora</label>
+                            <select id="itemImpresora" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white config-field">
+                                <option value="bambuP1S">Bambu P1S (200W)</option>
+                                <option value="kobraS1">Kobra S1 (150W)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Filamento</label>
+                            <select id="itemMaterial" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white config-field">
+                                <option value="plaPremium">PLA Premium ($90,000)</option>
+                                <option value="petg">PETG Resistente ($95,000)</option>
+                                <option value="abs">ABS Industrial ($110,000)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Peso (g)</label>
+                            <input type="number" step="0.01" id="itemPeso" value="85" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs config-field">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Tiempo (hrs)</label>
+                            <input type="number" step="0.001" id="itemTiempo" value="3.2" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs config-field">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Post-Proc (hrs)</label>
+                            <input type="number" step="0.001" id="itemPost" value="0.5" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs config-field">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="camposDiseno" class="space-y-3 hidden">
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-1">Descripción del Trabajo CAD (Título)</label>
+                        <input type="text" id="disenoDescripcion" value="Modelado 3D y Ajuste de Tolerancias" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-1">Detalle del Servicio (Cliente)</label>
+                        <input type="text" id="disenoDetalle" value="Optimización del diseño para ensamble mecánico." class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-1">Horas Estimadas de Diseño</label>
+                        <input type="number" step="0.1" id="disenoHoras" value="2" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs config-field">
+                    </div>
+                </div>
+
+                <div id="camposGenerico" class="space-y-3 hidden">
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-1">Concepto / Nombre del Ítem (Título)</label>
+                        <input type="text" id="genericoNombre" value="Corte Láser Acrílico 5mm" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-1">Descripción Detallada (Cliente)</label>
+                        <input type="text" id="genericoDescripcion" value="Corte de láminas acrílicas transparentes de alta precisión según vectores." class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand-500 config-field">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Costo Unitario (COP)</label>
+                            <input type="number" id="genericoCostoBase" value="25000" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono config-field">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Multiplicador (Margen)</label>
+                            <input type="number" step="0.1" id="genericoMultiplicador" value="2.0" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs config-field">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                    <div class="col-span-1">
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-1">Cantidad</label>
+                        <input type="number" id="itemCantidad" value="1" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs config-field">
+                    </div>
+                    <div class="col-span-2 flex gap-1 mt-5">
+                        <button id="btnAgregar" onclick="agregarItem()" class="flex-grow bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-bold transition py-2">
+                            ➕ Guardar Ítem
+                        </button>
+                        <button id="btnCancelarEdicion" onclick="cancelarEdicion()" class="hidden bg-slate-300 hover:bg-slate-400 text-slate-800 rounded-lg text-xs font-bold px-3 py-2 transition">
+                            Cancelar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Ítems del Proyecto</h2>
+                <div id="listaItemsAgregados" class="space-y-2 max-h-56 overflow-y-auto text-xs">
+                    <p class="text-slate-400 text-center py-4">No hay ítems agregados al proyecto aún.</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 text-white rounded-xl shadow-lg p-5 space-y-4">
+                <div class="border-b border-slate-700 pb-2">
+                    <h3 class="text-xs font-bold uppercase tracking-widest text-slate-400">📊 Balance Interno</h3>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4 text-xs">
+                    <div>
+                        <p class="text-slate-400">Costo de Operación:</p>
+                        <p id="contabilidadCosto" class="font-mono font-bold text-sm text-red-400">$0</p>
+                    </div>
+                    <div>
+                        <p class="text-slate-400">Precio Total de Venta:</p>
+                        <p id="contabilidadPrecio" class="font-mono font-bold text-sm text-brand-100">$0</p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700 text-[11px] space-y-2">
+                    <p class="font-bold text-slate-300 uppercase tracking-wider text-[9px] border-b border-slate-700 pb-1">Distribución:</p>
+                    <div class="flex justify-between items-center"><span class="text-slate-400">🧵 Materiales:</span><div class="text-right"><span id="pctMaterial" class="text-[10px] text-brand-400 font-mono">0%</span><span id="montoMaterial" class="font-mono font-bold ml-2">$0</span></div></div>
+                    <div class="flex justify-between items-center"><span class="text-slate-400">⚡ Energía:</span><div class="text-right"><span id="pctEnergia" class="text-[10px] text-brand-400 font-mono">0%</span><span id="montoEnergia" class="font-mono font-bold ml-2">$0</span></div></div>
+                    <div class="flex justify-between items-center"><span class="text-slate-400">⚙️ Amortización:</span><div class="text-right"><span id="pctDepreciacion" class="text-[10px] text-brand-400 font-mono">0%</span><span id="montoDepreciacion" class="font-mono font-bold ml-2">$0</span></div></div>
+                    <div class="flex justify-between items-center"><span class="text-slate-400">⚠️ Fallas:</span><div class="text-right"><span id="pctFallas" class="text-[10px] text-brand-400 font-mono">0%</span><span id="montoFallas" class="font-mono font-bold ml-2">$0</span></div></div>
+                    <div class="flex justify-between items-center border-t border-slate-700 pt-1.5"><span class="text-slate-400">🛠️ Mano de Obra:</span><div class="text-right"><span id="pctManoObra" class="text-[10px] text-emerald-400 font-mono">0%</span><span id="montoManoObra" class="font-mono font-bold text-emerald-400 ml-2">$0</span></div></div>
+                    <div class="flex justify-between items-center"><span class="text-slate-400">📈 Utilidad Empresa:</span><div class="text-right"><span id="pctUtilidadPura" class="text-[10px] text-emerald-400 font-mono">0%</span><span id="montoUtilidadPura" class="font-mono font-bold text-emerald-400 ml-2">$0</span></div></div>
+                </div>
+
+                <div class="bg-slate-800 p-3 rounded-lg flex justify-between items-center border-l-4 border-emerald-500">
+                    <div>
+                        <p class="text-[10px] text-emerald-400 font-bold uppercase font-sans">Retorno Financiero Total:</p>
+                    </div>
+                    <p id="contabilidadGanancia" class="font-mono text-lg font-extrabold text-emerald-400">$0</p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- COLUMNA DERECHA: VISTA PREVIA DEL CLIENTE -->
+        <section class="lg:col-span-7 space-y-4">
+            
+            <div class="flex flex-wrap justify-between items-center bg-slate-100 p-2 rounded-lg border border-slate-200 gap-2">
+                <span class="text-xs font-semibold text-slate-500 pl-2">Vista Previa para el Cliente</span>
+                <div class="flex gap-2">
+                    <button id="btnEmitir" onclick="emitirYBloquearCotizacion()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+                        🔒 Emitir (Bloquear)
+                    </button>
+                    <button id="btnDescargarPdf" onclick="descargarPdf()" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm">
+                        💾 Descargar PDF
+                    </button>
+                </div>
+            </div>
+
+            <!-- HOJA DE COTIZACIÓN IMPRIMIBLE -->
+            <div class="bg-white rounded-xl shadow-md border border-slate-200 p-8 max-w-2xl mx-auto pdf-page" id="areaCotizacion">
+                
+                <div class="flex justify-between items-start border-b-2 border-brand-500 pb-5">
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-3">
+                            <div class="relative group">
+                                <img id="logoMarca" src="logo.png" alt="Original 3D Logo" class="h-14 w-auto object-contain max-w-[160px] rounded" onerror="this.onerror=null; this.src='https://placehold.co/160x60/0c4a6e/ffffff?text=Logo+Original+3D';">
+                                <label id="labelCargarLogo" class="absolute -bottom-2 -left-2 bg-brand-600 text-white p-1 rounded-full text-[9px] cursor-pointer shadow opacity-0 group-hover:opacity-100 transition-opacity">
+                                    📷 Logo
+                                    <input type="file" id="logoInput" accept="image/*" class="hidden" onchange="procesarLogoMarca(this)">
+                                </label>
+                            </div>
+                            <div class="leading-none">
+                                <span class="text-xl font-extrabold tracking-tight text-brand-900 block">Original 3D</span>
+                                <p class="text-[10px] text-slate-500 mt-1">Servicios de Manufactura Aditiva de Alta Precisión</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <h2 class="text-lg font-bold text-slate-800 tracking-wide uppercase">Cotización</h2>
+                        <p id="previewCotizacionNumero" class="text-xs text-slate-500 font-mono mt-0.5">N° O3D-2026-002</p>
+                        <p class="text-xs text-slate-500 mt-1">Fecha: <span id="fechaActual">14/07/2026</span></p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 py-4 border-b border-slate-100 text-xs">
+                    <div>
+                        <p class="font-bold text-slate-400 uppercase tracking-wider text-[9px]">Preparado para:</p>
+                        <input type="text" id="previewClienteNombre" value="Juan Pérez" class="w-full text-sm font-bold text-slate-800 mt-1 bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-none border-b border-transparent focus:border-brand-500 pb-0.5 transition client-field" placeholder="Nombre del Cliente" oninput="actualizarClienteInputsYGuardar()">
+                        <div class="flex gap-2 mt-1">
+                            <span class="text-slate-400 text-[10px]">C.C. / NIT:</span>
+                            <input type="text" id="previewClienteCedula" value="123.456.789" class="text-slate-600 bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-none border-b border-transparent focus:border-brand-500 text-[10px] w-28 transition client-field" placeholder="Cédula o NIT" oninput="actualizarClienteInputsYGuardar()">
+                        </div>
+                        <div class="flex gap-2">
+                            <span class="text-slate-400 text-[10px]">Ciudad:</span>
+                            <input type="text" id="previewClienteCiudad" value="Medellín" class="text-slate-600 bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-none border-b border-transparent focus:border-brand-500 text-[10px] w-28 transition client-field" placeholder="Ciudad" oninput="actualizarClienteInputsYGuardar()">
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-bold text-slate-400 uppercase tracking-wider text-[9px]">Proyecto:</p>
+                        <p id="previewProyectoNombre" class="text-sm font-bold text-brand-700 mt-1">Prototipo Industrial V1</p>
+                        <p class="text-slate-500 text-[11px]">Impresión FDM Técnica & Diseño</p>
+                    </div>
+                </div>
+
+                <div class="py-4 min-h-[160px]">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-300 text-slate-500">
+                                <th class="py-1 text-center font-bold uppercase tracking-wider w-20">Imagen</th>
+                                <th class="py-1 font-bold uppercase tracking-wider">Descripción del Concepto / Ítem</th>
+                                <th class="py-1 text-center font-bold uppercase tracking-wider w-12">Cant.</th>
+                                <th class="py-1 text-right font-bold uppercase tracking-wider w-24">Unitario</th>
+                                <th class="py-1 text-right font-bold uppercase tracking-wider w-24">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaItemsCotizacion" class="divide-y divide-slate-100 text-slate-700">
+                            <!-- Rellenado dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Estructura Unificada de Condiciones Comerciales y Totales (Resuelve desborde visual y corte de hoja) -->
+                <div class="border-t border-slate-200 pt-5 mt-2 space-y-5 break-inside-avoid">
+                    <div class="grid grid-cols-12 gap-6">
+                        <!-- Contenedor editable auto-ajustable -->
+                        <div class="col-span-7 flex flex-col justify-start">
+                            <p class="font-bold text-slate-500 uppercase tracking-wider text-[9px] mb-2">Condiciones comerciales / Observaciones:</p>
+                            <div id="previewCondicionesText" contenteditable="true" class="w-full text-[9px] text-slate-600 bg-transparent hover:bg-slate-50 focus:bg-white focus:outline-none border border-transparent hover:border-slate-200 p-2 rounded transition leading-relaxed whitespace-pre-wrap min-h-[120px]" oninput="guardarEnLocalStorage()">Esta cotización está sujeta a los términos y condiciones que se enuncian a continuación:
+1. Forma de Pago: 50% de anticipo para inicio de producción y 50% restante a 30 días calendario tras la entrega.
+2. Tiempo de Entrega: Estimado de 5 a 8 días hábiles tras la confirmación de la orden, sujeto a capacidad.
+3. Vigencia de la Oferta: Esta cotización es válida por 15 días calendario a partir de su emisión.
+4. Garantía: Se otorga una garantía de un (1) mes por defectos de fabricación o materiales. No cubre daños por mal uso, caídas o limpieza con agentes químicos abrasivos o solventes.
+5. Personalización y Devoluciones: Dado que los productos son fabricados y grabados bajo especificaciones exclusivas del cliente (Logos Sievert e Instadose), no se aceptan devoluciones por retracto una vez aprobada la producción.
+6. Logística: Los tableros se entregan en color blanco con logos grabados de alta definición y Código QR funcional para guía de usuario.</div>
+                        </div>
+                        
+                        <!-- Columna de Totales -->
+                        <div class="col-span-5 flex flex-col justify-end space-y-2 text-right self-end pb-2">
+                            <div class="flex justify-between text-xs text-slate-500">
+                                <span>Subtotal:</span>
+                                <span id="previewSubtotal" class="font-mono">$0</span>
+                            </div>
+                            <div class="flex justify-between text-xs text-slate-500">
+                                <span>Impuesto IVA (0%):</span>
+                                <span class="font-mono">$0</span>
+                            </div>
+                            <div class="flex justify-between text-sm border-t border-slate-200 pt-2 font-bold text-brand-900">
+                                <span>Total Neto:</span>
+                                <span id="previewTotalNeto" class="font-mono text-base">$0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NOTA LEGAL FIJA (ART. 437 PARÁGRAFO 3 E.T.) -->
+                <div class="mt-6 pt-3 border-t border-dashed border-slate-200 text-center break-inside-avoid">
+                    <p class="text-[9px] font-semibold text-slate-500 tracking-wide">
+                        "Prestador de servicios no responsable de IVA (Art. 437 parágrafo 3 del Estatuto Tributario colombiano)"
+                    </p>
+                </div>
+
+                <!-- Pie de Página de Original 3D -->
+                <div class="border-t border-slate-100 mt-4 pt-3 text-center text-[10px] text-slate-400 break-inside-avoid">
+                    <p class="font-semibold text-slate-500">Original 3D — Soluciones de Ingeniería y Diseño 3D</p>
+                    <p class="mt-0.5">Medellín, Colombia | Contacto: contacto@original3d.com | WhatsApp: +57 300 000 0000</p>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script>
+        const IMPRESORAS = {
+            bambuP1S: { nombre: 'Bambu P1S', consumoWatts: 200, costoAdquisicion: 4500000, vidaUtilHoras: 7500 },
+            kobraS1: { nombre: 'Kobra S1', consumoWatts: 150, costoAdquisicion: 1800000, vidaUtilHoras: 5000 }
+        };
+
+        const MATERIALES = {
+            plaPremium: { nombre: 'PLA Premium', precioBobina: 90000, pesoBobinaGramos: 1000 },
+            petg: { nombre: 'PETG Resistente', precioBobina: 95000, pesoBobinaGramos: 1000 },
+            abs: { nombre: 'ABS Industrial', precioBobina: 110000, pesoBobinaGramos: 1000 }
+        };
+
+        let itemsProyecto = [];
+        let base64ImagenTemporal = null; 
+        let cotizacionBloqueada = false;
+
+        function procesarLogoMarca(input) {
+            const file = input.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64Logo = e.target.result;
+                    document.getElementById('logoMarca').src = base64Logo;
+                    localStorage.setItem('O3D_logo_custom', base64Logo);
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function cargarLogoPersistente() {
+            const logoGuardado = localStorage.getItem('O3D_logo_custom');
+            if (logoGuardado) {
+                document.getElementById('logoMarca').src = logoGuardado;
+            }
+        }
+
+        function guardarEnLocalStorage() {
+            if (cotizacionBloqueada) return;
+
+            const configuracion = {
+                costoKwh: document.getElementById('costoKwh').value,
+                costoHoraTrabajo: document.getElementById('costoHoraTrabajo').value,
+                costoHoraDiseno: document.getElementById('costoHoraDiseno').value,
+                porcentajeFallo: document.getElementById('porcentajeFallo').value,
+                porcentajeDesperdicio: document.getElementById('porcentajeDesperdicio').value,
+                factorGanancia: document.getElementById('factorGanancia').value,
+                proyectoNombre: document.getElementById('proyectoNombre').value,
+                cotizacionNumero: document.getElementById('cotizacionNumero').value,
+                clienteNombre: document.getElementById('previewClienteNombre').value,
+                clienteCedula: document.getElementById('previewClienteCedula').value,
+                clienteCiudad: document.getElementById('previewClienteCiudad').value,
+                condiciones: document.getElementById('previewCondicionesText').innerText,
+                bloqueada: cotizacionBloqueada
+            };
+
+            localStorage.setItem('O3D_items_v2', JSON.stringify(itemsProyecto));
+            localStorage.setItem('O3D_config_v2', JSON.stringify(configuracion));
+        }
+
+        function cargarDeLocalStorage() {
+            const itemsGuardados = localStorage.getItem('O3D_items_v2');
+            const configGuardada = localStorage.getItem('O3D_config_v2');
+
+            cargarLogoPersistente();
+
+            if (itemsGuardados) {
+                itemsProyecto = JSON.parse(itemsGuardados);
+            }
+
+            const defaultCondiciones = `Esta cotización está sujeta a los términos y condiciones que se enuncian a continuación:
+1. Forma de Pago: 50% de anticipo para inicio de producción y 50% restante a 30 días calendario tras la entrega.
+2. Tiempo de Entrega: Estimado de 5 a 8 días hábiles tras la confirmación de la orden, sujeto a capacidad.
+3. Vigencia de la Oferta: Esta cotización es válida por 15 días calendario a partir de su emisión.
+4. Garantía: Se otorga una garantía de un (1) mes por defectos de fabricación o materiales. No cubre daños por mal uso, caídas o limpieza con agentes químicos abrasivos o solventes.
+5. Personalización y Devoluciones: Dado que los productos son fabricados y grabados bajo especificaciones exclusivas del cliente (Logos Sievert e Instadose), no se aceptan devoluciones por retracto una vez aprobada la producción.
+6. Logística: Los tableros se entregan en color blanco con logos grabados de alta definición y Código QR funcional para guía de usuario.`;
+
+            if (configGuardada) {
+                const conf = JSON.parse(configGuardada);
+                document.getElementById('costoKwh').value = conf.costoKwh || 800;
+                document.getElementById('costoHoraTrabajo').value = conf.costoHoraTrabajo || 30000;
+                document.getElementById('costoHoraDiseno').value = conf.costoHoraDiseno || 60000;
+                document.getElementById('porcentajeFallo').value = conf.porcentajeFallo || 10;
+                document.getElementById('porcentajeDesperdicio').value = conf.porcentajeDesperdicio || 8;
+                document.getElementById('factorGanancia').value = conf.factorGanancia || 2.5;
+                document.getElementById('proyectoNombre').value = conf.proyectoNombre || "Prototipo Industrial V1";
+                document.getElementById('cotizacionNumero').value = conf.cotizacionNumero || "O3D-2026-002";
+                
+                document.getElementById('previewClienteNombre').value = conf.clienteNombre || "Juan Pérez";
+                document.getElementById('previewClienteCedula').value = conf.clienteCedula || "123.456.789";
+                document.getElementById('previewClienteCiudad').value = conf.clienteCiudad || "Medellín";
+                document.getElementById('previewCondicionesText').innerText = conf.condiciones !== undefined ? conf.condiciones : defaultCondiciones;
+
+                if (conf.bloqueada === true) {
+                    cotizacionBloqueada = true;
+                    aplicarBloqueoDeAuditoria();
+                }
+            } else {
+                document.getElementById('previewCondicionesText').innerText = defaultCondiciones;
+            }
+            
+            actualizarCabecera();
+            calcularProyecto();
+        }
+
+        function limpiarTodoElProyecto() {
+            if (cotizacionBloqueada) {
+                alert("🔒 Esta cotización está marcada como EMITIDA e INALTERABLE en tu historial. No se puede limpiar.");
+                return;
+            }
+            if (confirm("⚠️ ¿Estás seguro de que quieres borrar toda la cotización actual, los ítems y restablecer el formulario?")) {
+                itemsProyecto = [];
+                base64ImagenTemporal = null;
+                localStorage.removeItem('O3D_items_v2');
+                document.getElementById('proyectoNombre').value = "Prototipo Industrial V1";
+                document.getElementById('cotizacionNumero').value = "O3D-2026-002";
+                document.getElementById('previewClienteNombre').value = "Juan Pérez";
+                document.getElementById('previewClienteCedula').value = "123.456.789";
+                document.getElementById('previewClienteCiudad').value = "Medellín";
+                document.getElementById('previewCondicionesText').innerText = `Esta cotización está sujeta a los términos y condiciones que se enuncian a continuación:
+1. Forma de Pago: 50% de anticipo para inicio de producción y 50% restante a 30 días calendario tras la entrega.
+2. Tiempo de Entrega: Estimado de 5 a 8 días hábiles tras la confirmación de la orden, sujeto a capacidad.
+3. Vigencia de la Oferta: Esta cotización es válida por 15 días calendario a partir de su emisión.
+4. Garantía: Se otorga una garantía de un (1) mes por defectos de fabricación o materiales. No cubre daños por mal uso, caídas o limpieza con agentes químicos abrasivos o solventes.
+5. Personalización y Devoluciones: Dado que los productos son fabricados y grabados bajo especificaciones exclusivas del cliente (Logos Sievert e Instadose), no se aceptan devoluciones por retracto una vez aprobada la producción.
+6. Logística: Los tableros se entregan en color blanco con logos grabados de alta definición y Código QR funcional para guía de usuario.`;
+                document.getElementById('itemImagen').value = '';
+                document.getElementById('itemImagenContainer').classList.add('hidden');
+                
+                guardarEnLocalStorage();
+                calcularProyecto();
+                cancelarEdicion();
+            }
+        }
+
+        function procesarImagenCargada(input) {
+            const file = input.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    base64ImagenTemporal = e.target.result;
+                    const preview = document.getElementById('itemImagenPreview');
+                    preview.src = base64ImagenTemporal;
+                    document.getElementById('itemImagenContainer').classList.remove('hidden');
+                }
+                reader.readAsDataURL(file);
+            } else {
+                base64ImagenTemporal = null;
+                document.getElementById('itemImagenContainer').classList.add('hidden');
+            }
+        }
+
+        function eliminarImagenFormulario() {
+            base64ImagenTemporal = null;
+            document.getElementById('itemImagen').value = '';
+            document.getElementById('itemImagenContainer').classList.add('hidden');
+        }
+
+        function toggleTipoItem() {
+            const tipo = document.getElementById('tipoItem').value;
+            document.getElementById('camposImpresion').classList.add('hidden');
+            document.getElementById('camposDiseno').classList.add('hidden');
+            document.getElementById('camposGenerico').classList.add('hidden');
+
+            if (tipo === 'impresion') {
+                document.getElementById('camposImpresion').classList.remove('hidden');
+            } else if (tipo === 'diseno') {
+                document.getElementById('camposDiseno').classList.remove('hidden');
+            } else if (tipo === 'generico') {
+                document.getElementById('camposGenerico').classList.remove('hidden');
+            }
+        }
+
+        function actualizarCabecera() {
+            const proy = document.getElementById('proyectoNombre').value;
+            const coti = document.getElementById('cotizacionNumero').value;
+
+            document.getElementById('previewProyectoNombre').innerText = proy;
+            document.getElementById('previewCotizacionNumero').innerText = `N° ${coti}`;
+            
+            const hoy = new Date();
+            const dia = String(hoy.getDate()).padStart(2, '0');
+            const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+            const anio = hoy.getFullYear();
+            document.getElementById('fechaActual').innerText = `${dia}/${mes}/${anio}`;
+        }
+
+        function actualizarCabeceraYGuardar() {
+            actualizarCabecera();
+            guardarEnLocalStorage();
+        }
+
+        function actualizarClienteInputsYGuardar() {
+            guardarEnLocalStorage();
+        }
+
+        function cargarItemEnFormulario(id) {
+            if (cotizacionBloqueada) return;
+
+            const item = itemsProyecto.find(i => i.id === id);
+            if (!item) return;
+
+            document.getElementById('tituloFormulario').innerText = "✏️ Modificar Ítem del Proyecto";
+            document.getElementById('editandoItemId').value = item.id;
+            document.getElementById('tipoItem').value = item.tipo;
+            toggleTipoItem();
+
+            document.getElementById('itemCantidad').value = item.cantidad;
+
+            if (item.imagen) {
+                base64ImagenTemporal = item.imagen;
+                document.getElementById('itemImagenPreview').src = item.imagen;
+                document.getElementById('itemImagenContainer').classList.remove('hidden');
+            } else {
+                eliminarImagenFormulario();
+            }
+
+            if (item.tipo === 'impresion') {
+                document.getElementById('itemNombre').value = item.titulo;
+                document.getElementById('itemDescripcion').value = item.descripcion;
+                document.getElementById('itemImpresora').value = item.impresoraKey || 'bambuP1S';
+                document.getElementById('itemMaterial').value = item.materialKey || 'plaPremium';
+                document.getElementById('itemPeso').value = item.pesoGramos;
+                document.getElementById('itemTiempo').value = item.tiempoHoras;
+                document.getElementById('itemPost').value = item.postProcesadoHoras;
+            } else if (item.tipo === 'diseno') {
+                document.getElementById('disenoDescripcion').value = item.titulo;
+                document.getElementById('disenoDetalle').value = item.descripcion;
+                document.getElementById('disenoHoras').value = item.horasDiseno;
+            } else if (item.tipo === 'generico') {
+                document.getElementById('genericoNombre').value = item.titulo;
+                document.getElementById('genericoDescripcion').value = item.descripcion;
+                document.getElementById('genericoCostoBase').value = item.costoBaseUnitario;
+                document.getElementById('genericoMultiplicador').value = item.multiplicador;
+            }
+
+            document.getElementById('btnCancelarEdicion').classList.remove('hidden');
+            document.getElementById('panelFormulario').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelarEdicion() {
+            document.getElementById('tituloFormulario').innerText = "➕ Añadir Ítem al Proyecto";
+            document.getElementById('editandoItemId').value = "";
+            document.getElementById('btnCancelarEdicion').classList.add('hidden');
+            eliminarImagenFormulario();
+            resetearFormularioItem();
+        }
+
+        function agregarItem() {
+            if (cotizacionBloqueada) {
+                alert("🔒 Esta cotización ya ha sido emitida para auditoría y no admite modificaciones.");
+                return;
+            }
+
+            const tipo = document.getElementById('tipoItem').value;
+            const cantidad = parseInt(document.getElementById('itemCantidad').value) || 1;
+            const editandoId = document.getElementById('editandoItemId').value;
+
+            let itemNuevo = {
+                id: editandoId ? parseInt(editandoId) : Date.now(),
+                tipo: tipo,
+                cantidad: cantidad,
+                imagen: base64ImagenTemporal || null
+            };
+
+            if (tipo === 'impresion') {
+                itemNuevo.titulo = document.getElementById('itemNombre').value;
+                itemNuevo.descripcion = document.getElementById('itemDescripcion').value;
+                itemNuevo.impresoraKey = document.getElementById('itemImpresora').value;
+                itemNuevo.materialKey = document.getElementById('itemMaterial').value;
+                itemNuevo.pesoGramos = parseFloat(document.getElementById('itemPeso').value) || 0;
+                itemNuevo.tiempoHoras = parseFloat(document.getElementById('itemTiempo').value) || 0;
+                itemNuevo.postProcesadoHoras = parseFloat(document.getElementById('itemPost').value) || 0;
+            } else if (tipo === 'diseno') {
+                itemNuevo.titulo = document.getElementById('disenoDescripcion').value;
+                itemNuevo.descripcion = document.getElementById('disenoDetalle').value;
+                itemNuevo.horasDiseno = parseFloat(document.getElementById('disenoHoras').value) || 0;
+            } else if (tipo === 'generico') {
+                itemNuevo.titulo = document.getElementById('genericoNombre').value;
+                itemNuevo.descripcion = document.getElementById('genericoDescripcion').value;
+                itemNuevo.costoBaseUnitario = parseFloat(document.getElementById('genericoCostoBase').value) || 0;
+                itemNuevo.multiplicador = parseFloat(document.getElementById('genericoMultiplicador').value) || 1;
+            }
+
+            if (editandoId) {
+                const index = itemsProyecto.findIndex(i => i.id === parseInt(editandoId));
+                if (index !== -1) itemsProyecto[index] = itemNuevo;
+            } else {
+                itemsProyecto.push(itemNuevo);
+            }
+
+            cancelarEdicion();
+            guardarEnLocalStorage();
+            calcularProyecto();
+        }
+
+        function resetearFormularioItem() {
+            document.getElementById('itemNombre').value = "Soporte de Motor";
+            document.getElementById('itemDescripcion').value = "Fabricado en ABS Industrial negro de alta resistencia.";
+            document.getElementById('itemPeso').value = "85";
+            document.getElementById('itemTiempo').value = "3.2";
+            document.getElementById('itemPost').value = "0.5";
+
+            document.getElementById('disenoDescripcion').value = "Modelado 3D y Ajuste de Tolerancias";
+            document.getElementById('disenoDetalle').value = "Optimización del diseño para ensamble mecánico.";
+            document.getElementById('disenoHoras').value = "2";
+
+            document.getElementById('genericoNombre').value = "Corte Láser Acrílico 5mm";
+            document.getElementById('genericoDescripcion').value = "Corte de láminas acrílicas transparentes de alta precisión según vectores.";
+            document.getElementById('genericoCostoBase').value = "25000";
+            document.getElementById('genericoMultiplicador').value = "2.0";
+            
+            document.getElementById('itemCantidad').value = "1";
+        }
+
+        function eliminarItem(id) {
+            if (cotizacionBloqueada) {
+                alert("🔒 Esta cotización está sellada y no se pueden remover ítems.");
+                return;
+            }
+            if (confirm("¿Estás seguro de eliminar este ítem?")) {
+                itemsProyecto = itemsProyecto.filter(item => item.id !== id);
+                if (document.getElementById('editandoItemId').value == id) {
+                    cancelarEdicion();
+                }
+                guardarEnLocalStorage();
+                calcularProyecto();
+            }
+        }
+
+        function calcularProyecto() {
+            const costoKwh = parseFloat(document.getElementById('costoKwh').value) || 0;
+            const costoHoraTrabajo = parseFloat(document.getElementById('costoHoraTrabajo').value) || 0;
+            const costoHoraDiseno = parseFloat(document.getElementById('costoHoraDiseno').value) || 0;
+            const porcentajeFallo = (parseFloat(document.getElementById('porcentajeFallo').value) || 0) / 100;
+            const porcentajeDesperdicio = (parseFloat(document.getElementById('porcentajeDesperdicio').value) || 0) / 100;
+            const factorGanancia = parseFloat(document.getElementById('factorGanancia').value) || 1;
+
+            let totalCostoProduccion = 0;
+            let totalFacturaVenta = 0;
+
+            let acumMateriales = 0;
+            let acumEnergia = 0;
+            let acumAmortizacion = 0;
+            let acumFallas = 0;
+            let acumManoObra = 0;
+            let acumUtilidadPura = 0;
+
+            const tbody = document.getElementById('tablaItemsCotizacion');
+            const listaLateral = document.getElementById('listaItemsAgregados');
+
+            tbody.innerHTML = '';
+            listaLateral.innerHTML = '';
+
+            if (itemsProyecto.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">No hay ítems agregados a la cotización aún.</td></tr>`;
+                listaLateral.innerHTML = `<p class="text-slate-400 text-center py-4">No hay ítems agregados al proyecto aún.</p>`;
+                
+                actualizarFichasFinancieras(0, 0, 0, 0, 0, 0, 0, 0);
+                return;
+            }
+
+            itemsProyecto.forEach(item => {
+                let costoBaseUnitario = 0;
+                let precioVentaUnitario = 0;
+
+                let subMateriales = 0;
+                let subEnergia = 0;
+                let subDepreciacion = 0;
+                let subFallas = 0;
+                let subManoObra = 0;
+
+                if (item.tipo === 'impresion') {
+                    const impresora = IMPRESORAS[item.impresoraKey] || IMPRESORAS['bambuP1S'];
+                    const material = MATERIALES[item.materialKey] || MATERIALES['plaPremium'];
+
+                    const pesoConDesperdicio = item.pesoGramos * (1 + porcentajeDesperdicio);
+                    subMateriales = (material.precioBobina / material.pesoBobinaGramos) * pesoConDesperdicio;
+
+                    const consumoKwh = (impresora.consumoWatts / 1000) * item.tiempoHoras;
+                    subEnergia = consumoKwh * costoKwh;
+
+                    const depreciacionPorHora = impresora.costoAdquisicion / impresora.vidaUtilHoras;
+                    subDepreciacion = depreciacionPorHora * item.tiempoHoras;
+
+                    const costoTecnicoHastaAhora = subMateriales + subEnergia + subDepreciacion;
+                    subFallas = costoTecnicoHastaAhora * porcentajeFallo;
+
+                    subManoObra = item.postProcesadoHoras * costoHoraTrabajo;
+
+                    costoBaseUnitario = costoTecnicoHastaAhora + subFallas + subManoObra;
+                    precioVentaUnitario = costoBaseUnitario * factorGanancia;
+
+                } else if (item.tipo === 'diseno') {
+                    costoBaseUnitario = item.horasDiseno * (costoHoraDiseno * 0.4);
+                    precioVentaUnitario = item.horasDiseno * costoHoraDiseno;
+                    subManoObra = costoBaseUnitario;
+
+                } else if (item.tipo === 'generico') {
+                    costoBaseUnitario = item.costoBaseUnitario;
+                    precioVentaUnitario = item.costoBaseUnitario * item.multiplicador;
+                    subMateriales = costoBaseUnitario;
+                }
+
+                const costoTotalFila = costoBaseUnitario * item.cantidad;
+                const ventaTotalFila = precioVentaUnitario * item.cantidad;
+
+                totalCostoProduccion += costoTotalFila;
+                totalFacturaVenta += ventaTotalFila;
+
+                acumMateriales += subMateriales * item.cantidad;
+                acumEnergia += subEnergia * item.cantidad;
+                acumAmortizacion += subDepreciacion * item.cantidad;
+                acumFallas += subFallas * item.cantidad;
+                acumManoObra += subManoObra * item.cantidad;
+
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-slate-100 text-slate-700 align-middle';
+                
+                const imgCell = item.imagen 
+                    ? `<img src="${item.imagen}" class="h-16 w-16 object-contain rounded border border-slate-200 bg-slate-50 mx-auto my-0.5 p-0.5">`
+                    : `<div class="h-16 w-16 flex flex-col items-center justify-center bg-slate-50 text-slate-400 rounded mx-auto border border-dashed border-slate-300 text-[9px] my-0.5 p-1 text-center"><span>Sin img</span></div>`;
+
+                tr.innerHTML = `
+                    <td class="py-1.5 text-center">${imgCell}</td>
+                    <td class="py-1.5 pr-2">
+                        <p class="font-bold text-slate-900">${item.titulo}</p>
+                        <p class="text-[10px] text-slate-400 leading-tight mt-0.5">${item.descripcion}</p>
+                    </td>
+                    <td class="py-1.5 text-center font-semibold">${item.cantidad}</td>
+                    <td class="py-1.5 text-right font-mono">$${Math.round(precioVentaUnitario).toLocaleString('es-CO')}</td>
+                    <td class="py-1.5 text-right font-mono font-bold text-slate-900">$${Math.round(ventaTotalFila).toLocaleString('es-CO')}</td>
+                `;
+                tbody.appendChild(tr);
+
+                const divLateral = document.createElement('div');
+                divLateral.className = 'bg-slate-100 p-2 rounded-lg flex justify-between items-center';
+                divLateral.innerHTML = `
+                    <div class="max-w-[70%]">
+                        <p class="font-bold text-slate-800 truncate">${item.titulo} (${item.cantidad}x)</p>
+                        <p class="text-[10px] text-slate-500">Costo: $${Math.round(costoTotalFila).toLocaleString('es-CO')}</p>
+                    </div>
+                    <div class="flex gap-1">
+                        ${!cotizacionBloqueada ? `
+                        <button onclick="cargarItemEnFormulario(${item.id})" class="text-blue-600 hover:text-blue-800 font-semibold px-1 rounded transition text-[11px]" title="Editar">✏️</button>
+                        <button onclick="eliminarItem(${item.id})" class="text-red-500 hover:text-red-700 font-bold px-1 rounded transition text-[11px]" title="Eliminar">✕</button>` : ''}
+                    </div>
+                `;
+                listaLateral.appendChild(divLateral);
+            });
+
+            acumUtilidadPura = totalFacturaVenta - totalCostoProduccion;
+
+            actualizarFichasFinancieras(
+                totalCostoProduccion, 
+                totalFacturaVenta, 
+                acumMateriales, 
+                acumEnergia, 
+                acumAmortizacion, 
+                acumFallas, 
+                acumManoObra, 
+                acumUtilidadPura
+            );
+        }
+
+        function actualizarFichasFinancieras(costo, venta, mat, nrg, dep, fal, labor, utility) {
+            document.getElementById('previewSubtotal').innerText = `$${Math.round(venta).toLocaleString('es-CO')}`;
+            document.getElementById('previewTotalNeto').innerText = `$${Math.round(venta).toLocaleString('es-CO')}`;
+
+            document.getElementById('contabilidadCosto').innerText = `$${Math.round(costo).toLocaleString('es-CO')}`;
+            document.getElementById('contabilidadPrecio').innerText = `$${Math.round(venta).toLocaleString('es-CO')}`;
+
+            const baseTotal = venta || 1;
+
+            document.getElementById('pctMaterial').innerText = `${Math.round((mat / baseTotal) * 100)}%`;
+            document.getElementById('montoMaterial').innerText = `$${Math.round(mat).toLocaleString('es-CO')}`;
+
+            document.getElementById('pctEnergia').innerText = `${Math.round((nrg / baseTotal) * 100)}%`;
+            document.getElementById('montoEnergia').innerText = `$${Math.round(nrg).toLocaleString('es-CO')}`;
+
+            document.getElementById('pctDepreciacion').innerText = `${Math.round((dep / baseTotal) * 100)}%`;
+            document.getElementById('montoDepreciacion').innerText = `$${Math.round(dep).toLocaleString('es-CO')}`;
+
+            document.getElementById('pctFallas').innerText = `${Math.round((fal / baseTotal) * 100)}%`;
+            document.getElementById('montoFallas').innerText = `$${Math.round(fal).toLocaleString('es-CO')}`;
+
+            document.getElementById('pctManoObra').innerText = `${Math.round((labor / baseTotal) * 100)}%`;
+            document.getElementById('montoManoObra').innerText = `$${Math.round(labor).toLocaleString('es-CO')}`;
+
+            document.getElementById('pctUtilidadPura').innerText = `${Math.round((utility / baseTotal) * 100)}%`;
+            document.getElementById('montoUtilidadPura').innerText = `$${Math.round(utility).toLocaleString('es-CO')}`;
+
+            const retornoTotal = labor + utility;
+            document.getElementById('contabilidadGanancia').innerText = `$${Math.round(retornoTotal).toLocaleString('es-CO')}`;
+        }
+
+        function emitirYBloquearCotizacion() {
+            if (itemsProyecto.length === 0) {
+                alert("❌ No puedes emitir una cotización vacía.");
+                return;
+            }
+            if (confirm("🔒 ¿Estás seguro de EMITIR esta cotización?\n\nAl hacerlo, el consecutivo y sus datos se guardarán como un registro histórico INMUTABLE para control de auditoría. Ninguno de los campos podrá modificarse de nuevo.")) {
+                cotizacionBloqueada = true;
+                guardarEnLocalStorage();
+                
+                const consecutivo = document.getElementById('cotizacionNumero').value;
+                const cliente = document.getElementById('previewClienteNombre').value;
+                const total = document.getElementById('previewTotalNeto').innerText;
+                
+                let historicoAuditoria = JSON.parse(localStorage.getItem('O3D_auditoria_historico')) || [];
+                historicoAuditoria.push({
+                    consecutivo: consecutivo,
+                    cliente: cliente,
+                    fechaEmision: new Date().toISOString(),
+                    totalNeto: total,
+                    itemsSnapshot: itemsProyecto
+                });
+                localStorage.setItem('O3D_auditoria_historico', JSON.stringify(historicoAuditoria));
+                
+                aplicarBloqueoDeAuditoria();
+                calcularProyecto();
+            }
+        }
+
+        function aplicarBloqueoDeAuditoria() {
+            document.querySelectorAll('.config-field').forEach(input => {
+                input.disabled = true;
+                input.classList.add('bg-slate-100', 'cursor-not-allowed', 'opacity-70');
+            });
+
+            document.querySelectorAll('.client-field').forEach(input => {
+                input.disabled = true;
+                input.classList.add('cursor-not-allowed', 'opacity-80');
+            });
+
+            const textCondiciones = document.getElementById('previewCondicionesText');
+            textCondiciones.contentEditable = "false";
+            textCondiciones.classList.add('cursor-not-allowed', 'bg-slate-50');
+
+            document.getElementById('btnAgregar').disabled = true;
+            document.getElementById('btnAgregar').classList.add('bg-slate-400', 'cursor-not-allowed', 'hover:bg-slate-400');
+            document.getElementById('btnLimpiarTodo').disabled = true;
+            document.getElementById('btnLimpiarTodo').classList.add('bg-slate-400', 'cursor-not-allowed', 'hover:bg-slate-400');
+            document.getElementById('btnEmitir').disabled = true;
+            document.getElementById('btnEmitir').innerHTML = "🔒 Emitida";
+            document.getElementById('btnEmitir').className = "bg-slate-500 text-white px-3 py-2 rounded-lg text-xs font-bold cursor-not-allowed flex items-center gap-1.5 shadow-sm";
+
+            document.getElementById('labelCargarLogo').classList.add('hidden');
+
+            const badge = document.getElementById('badgeEstado');
+            badge.innerText = "🔒 Historial Sellado / Auditoría";
+            badge.className = "bg-indigo-700 px-3 py-1 rounded-full font-semibold";
+        }
+
+        function descargarPdf() {
+            const element = document.getElementById('areaCotizacion');
+            const numCoti = document.getElementById('cotizacionNumero').value;
+            
+            const opt = {
+                margin:       [10, 10, 10, 10],
+                filename:     `Cotizacion_${numCoti}.pdf`,
+                image:        { type: 'jpeg', quality: 1.0 },
+                html2canvas:  { scale: 3, useCORS: true, letterRendering: true },
+                jsPDF:        { unit: 'mm', format: 'letter', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save();
+        }
+
+        window.onload = function() {
+            cargarDeLocalStorage();
+        };
+    </script>
+</body>
+</html>

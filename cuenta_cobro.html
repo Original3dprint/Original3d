@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Original 3D - Cuenta de Cobro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .pdf-page { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1e293b; }
+        @media print { .break-inside-avoid { page-break-inside: avoid; break-inside: avoid; } }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col items-center py-8">
+
+    <!-- BARRA DE CONTROLES SUPERIOR -->
+    <div class="w-full max-w-3xl flex justify-between items-center mb-6 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div>
+            <h1 class="text-lg font-bold text-slate-800">Generador de Cuenta de Cobro</h1>
+            <p class="text-xs text-slate-500">Los datos se cargan automáticamente de tu última cotización.</p>
+        </div>
+        <div class="flex gap-2">
+            <a href="index.html" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-lg text-xs font-bold transition flex items-center">
+                ⬅️ Volver al Cotizador
+            </a>
+            <button onclick="descargarPdf()" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg text-xs font-bold transition flex items-center shadow-sm">
+                💾 Descargar Cuenta de Cobro
+            </button>
+        </div>
+    </div>
+
+    <!-- DOCUMENTO PDF -->
+    <div class="bg-white rounded-xl shadow-md border border-slate-200 p-8 w-full max-w-3xl pdf-page" id="areaCuentaCobro">
+        
+        <!-- ENCABEZADO -->
+        <div class="flex justify-between items-start border-b-2 border-brand-500 pb-5">
+            <div class="space-y-2">
+                <div class="flex items-center gap-3">
+                    <img id="logoMarca" src="logo.png" alt="Original 3D Logo" class="h-14 w-auto object-contain max-w-[160px] rounded" onerror="this.onerror=null; this.src='https://placehold.co/160x60/0c4a6e/ffffff?text=Logo+Original+3D';">
+                    <div class="leading-none">
+                        <span class="text-xl font-extrabold tracking-tight text-brand-900 block">Original 3D</span>
+                        <p class="text-[10px] text-slate-500 mt-1">Servicios de Manufactura Aditiva de Alta Precisión</p>
+                    </div>
+                </div>
+            </div>
+            <div class="text-right">
+                <h2 class="text-xl font-bold text-slate-800 tracking-wide uppercase">Cuenta de Cobro</h2>
+                <!-- Input editable para el consecutivo de la cuenta de cobro -->
+                <div class="mt-1 flex justify-end items-center gap-1">
+                    <span class="text-xs text-slate-500 font-mono">N°</span>
+                    <input type="text" id="consecutivoCobro" value="CC-2026-001" class="text-xs text-slate-500 font-mono text-right bg-transparent border-b border-dashed border-slate-300 focus:border-brand-500 focus:outline-none w-24">
+                </div>
+                <div class="mt-1 flex justify-end items-center gap-1 text-xs text-slate-500">
+                    <span>Fecha:</span>
+                    <input type="text" id="fechaCobro" class="text-right bg-transparent border-b border-dashed border-slate-300 focus:border-brand-500 focus:outline-none w-20">
+                </div>
+            </div>
+        </div>
+
+        <!-- EL DEBE A -->
+        <div class="py-6 border-b border-slate-100 text-center bg-slate-50 mt-4 rounded-lg">
+            <p class="text-sm text-slate-600">
+                <span id="ccClienteNombre" class="font-bold text-slate-800 uppercase">CLIENTE</span> 
+                <span class="mx-1">(NIT/C.C: <span id="ccClienteCedula">000</span>)</span>
+            </p>
+            <p class="text-lg font-bold text-brand-900 mt-1 uppercase tracking-widest">Debe a:</p>
+            <p class="text-sm font-bold text-slate-800 uppercase mt-1">ORIGINAL 3D (Tu Nombre o Razón Social)</p>
+            <p class="text-[10px] text-slate-500">Por concepto de los siguientes servicios/productos:</p>
+        </div>
+
+        <!-- TABLA DE ÍTEMS -->
+        <div class="py-4 min-h-[160px]">
+            <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                    <tr class="border-b border-slate-300 text-slate-500">
+                        <th class="py-1 font-bold uppercase tracking-wider">Concepto</th>
+                        <th class="py-1 text-center font-bold uppercase tracking-wider w-12">Cant.</th>
+                        <th class="py-1 text-right font-bold uppercase tracking-wider w-24">Valor Unit.</th>
+                        <th class="py-1 text-right font-bold uppercase tracking-wider w-24">Total</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaItemsCobro" class="divide-y divide-slate-100 text-slate-700">
+                    <!-- Rellenado por JS -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- TOTALES Y DATOS BANCARIOS -->
+        <div class="border-t border-slate-200 pt-5 mt-2 break-inside-avoid">
+            <div class="grid grid-cols-12 gap-6">
+                
+                <!-- Datos Bancarios (Modificables) -->
+                <div class="col-span-7 bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <p class="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-2 border-b border-slate-200 pb-1">Información de Pago</p>
+                    <div class="text-[10px] text-slate-600 space-y-1" contenteditable="true" id="datosBancarios">
+                        <p><span class="font-bold">Banco:</span> Bancolombia</p>
+                        <p><span class="font-bold">Tipo de Cuenta:</span> Ahorros</p>
+                        <p><span class="font-bold">Número:</span> 000-000000-00</p>
+                        <p><span class="font-bold">Titular:</span> Tu Nombre Completo</p>
+                        <p><span class="font-bold">C.C / NIT:</span> 1.000.000.000</p>
+                    </div>
+                </div>
+                
+                <!-- Totales -->
+                <div class="col-span-5 flex flex-col justify-end space-y-2 text-right">
+                    <div class="flex justify-between text-sm border-b border-slate-200 pb-2 font-bold text-brand-900">
+                        <span>TOTAL A PAGAR:</span>
+                        <span id="ccTotalNeto" class="font-mono text-base">$0</span>
+                    </div>
+                    <!-- Campo manual para el valor en letras -->
+                    <div class="text-left mt-1">
+                        <span class="text-[9px] text-slate-400 uppercase font-bold">Valor en letras:</span>
+                        <textarea class="w-full text-[10px] text-slate-700 italic bg-transparent border-b border-slate-300 focus:border-brand-500 focus:outline-none resize-none overflow-hidden" rows="2" placeholder="Ej: Ochocientos mil pesos M/CTE"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FIRMA Y NOTA LEGAL -->
+        <div class="mt-12 pt-4 flex justify-between items-end break-inside-avoid">
+            <div class="w-48 text-center border-t border-slate-800 pt-1">
+                <p class="text-xs font-bold text-slate-800">Firma de Quien Cobra</p>
+                <p class="text-[9px] text-slate-500">C.C. 1.000.000.000</p>
+            </div>
+            <div class="w-1/2 text-right">
+                <p class="text-[9px] font-semibold text-slate-400 tracking-wide">
+                    "Prestador de servicios no responsable de IVA (Art. 437 parágrafo 3 del E.T.)"
+                </p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        function cargarDatos() {
+            // Cargar Logo
+            const logoGuardado = localStorage.getItem('O3D_logo_custom');
+            if (logoGuardado) {
+                document.getElementById('logoMarca').src = logoGuardado;
+            }
+
+            // Fecha actual
+            const hoy = new Date();
+            const dia = String(hoy.getDate()).padStart(2, '0');
+            const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+            document.getElementById('fechaCobro').value = `${dia}/${mes}/${hoy.getFullYear()}`;
+
+            // Extraer Configuración y Cliente
+            const configGuardada = localStorage.getItem('O3D_config_v2');
+            if (configGuardada) {
+                const conf = JSON.parse(configGuardada);
+                document.getElementById('ccClienteNombre').innerText = conf.clienteNombre || "Sin Nombre";
+                document.getElementById('ccClienteCedula').innerText = conf.clienteCedula || "000";
+            }
+
+            // Extraer Ítems y Calcular Total (Re-simulación rápida)
+            const itemsGuardados = localStorage.getItem('O3D_items_v2');
+            if (itemsGuardados && configGuardada) {
+                const conf = JSON.parse(configGuardada);
+                const items = JSON.parse(itemsGuardados);
+                const tbody = document.getElementById('tablaItemsCobro');
+                let totalFactura = 0;
+
+                items.forEach(item => {
+                    // Lógica de cálculo simplificada para la vista
+                    let precioVentaUnitario = 0;
+                    
+                    if (item.tipo === 'impresion') {
+                        // Simulamos cálculo rápido. En un backend real esto se guarda calculado.
+                        const costoKwh = parseFloat(conf.costoKwh) || 800;
+                        const factorGanancia = parseFloat(conf.factorGanancia) || 2.5;
+                        const costoHoraTrabajo = parseFloat(conf.costoHoraTrabajo) || 30000;
+                        const pFallo = (parseFloat(conf.porcentajeFallo) || 10) / 100;
+                        const pDesp = (parseFloat(conf.porcentajeDesperdicio) || 8) / 100;
+
+                        // Valores quemados para la re-simulación en front puro
+                        const precioMat = item.materialKey === 'abs' ? 110000 : (item.materialKey === 'petg' ? 95000 : 90000);
+                        const matCost = (precioMat / 1000) * (item.pesoGramos * (1 + pDesp));
+                        const watts = item.impresoraKey === 'bambuP1S' ? 200 : 150;
+                        const nrgCost = (watts / 1000) * item.tiempoHoras * costoKwh;
+                        const depq = item.impresoraKey === 'bambuP1S' ? (4500000/7500) : (1800000/5000);
+                        const depCost = depq * item.tiempoHoras;
+                        
+                        const baseTec = matCost + nrgCost + depCost;
+                        const fallaCost = baseTec * pFallo;
+                        const moCost = item.postProcesadoHoras * costoHoraTrabajo;
+                        
+                        precioVentaUnitario = (baseTec + fallaCost + moCost) * factorGanancia;
+
+                    } else if (item.tipo === 'diseno') {
+                        precioVentaUnitario = item.horasDiseno * (parseFloat(conf.costoHoraDiseno) || 60000);
+                    } else if (item.tipo === 'generico') {
+                        precioVentaUnitario = item.costoBaseUnitario * item.multiplicador;
+                    }
+
+                    const ventaFila = precioVentaUnitario * item.cantidad;
+                    totalFactura += ventaFila;
+
+                    const tr = document.createElement('tr');
+                    tr.className = 'border-b border-slate-100 text-slate-700 align-middle';
+                    tr.innerHTML = `
+                        <td class="py-2 pr-2">
+                            <p class="font-bold text-slate-900">${item.titulo}</p>
+                            <p class="text-[10px] text-slate-400">${item.descripcion}</p>
+                        </td>
+                        <td class="py-2 text-center font-semibold">${item.cantidad}</td>
+                        <td class="py-2 text-right font-mono">$${Math.round(precioVentaUnitario).toLocaleString('es-CO')}</td>
+                        <td class="py-2 text-right font-mono font-bold text-slate-900">$${Math.round(ventaFila).toLocaleString('es-CO')}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                document.getElementById('ccTotalNeto').innerText = `$${Math.round(totalFactura).toLocaleString('es-CO')}`;
+            }
+        }
+
+        function descargarPdf() {
+            const element = document.getElementById('areaCuentaCobro');
+            const consecutivo = document.getElementById('consecutivoCobro').value;
+            
+            const opt = {
+                margin:       [10, 10, 10, 10],
+                filename:     `Cuenta_Cobro_${consecutivo}.pdf`,
+                image:        { type: 'jpeg', quality: 1.0 },
+                html2canvas:  { scale: 3, useCORS: true, letterRendering: true },
+                jsPDF:        { unit: 'mm', format: 'letter', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save();
+        }
+
+        window.onload = cargarDatos;
+    </script>
+</body>
+</html>
